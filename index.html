@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulanık Mantık ile Akıllı Sulama</title>
+<style>
+  :root {
+    --bg: #f3f8f2;
+    --card: #ffffff;
+    --ink: #24382b;
+    --muted: #6b8173;
+    --line: #dbe8dc;
+    --green: #6fbf8e;
+    --green-d: #3f8f60;
+    --green-l: #e4f3e8;
+    --accent: #e0726b;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  header { padding: 20px 16px 8px; max-width: 1180px; margin: 0 auto; }
+  h1 { margin: 0; font-size: clamp(1.35rem, 3.5vw, 2rem); color: var(--green-d); letter-spacing: -0.01em; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: .95rem; }
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 16px 32px; display: grid; gap: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+    box-shadow: 0 2px 10px rgba(63, 143, 96, .06);
+  }
+  .card h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--green-d); }
+  #scene { width: 100%; height: 230px; display: block; border-radius: 12px; }
+  .scene-card { padding: 10px; }
+
+  .inputs { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); }
+  .input-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .input-head label { font-weight: 600; }
+  .val { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--green-d); font-size: 1.15rem; }
+  input[type=range] {
+    width: 100%; margin: 10px 0 6px; accent-color: var(--green-d); height: 28px;
+  }
+  canvas.mf { width: 100%; height: 150px; display: block; }
+  .degrees { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip {
+    font-size: .82rem; padding: 3px 9px; border-radius: 999px;
+    background: #f2f5f2; color: var(--muted); border: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .chip b { font-weight: 600; }
+  .chip.on { color: var(--ink); background: var(--green-l); border-color: #b9dfc6; }
+  .chip i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+
+  .bottom { display: grid; gap: 16px; grid-template-columns: 1.15fr 1fr; align-items: start; }
+  .rules { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  .rules th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .rules td { padding: 6px 8px; border-bottom: 1px solid #eef3ee; vertical-align: middle; }
+  .rules tr { transition: background .2s, opacity .2s; }
+  .rules tr.off { opacity: .45; }
+  .rules tr.active { background: var(--green-l); }
+  .rules tr.top { background: #cdebd7; }
+  .rules td.num { color: var(--muted); width: 2.2em; font-variant-numeric: tabular-nums; }
+  .kw { color: var(--muted); font-size: .78rem; font-weight: 600; }
+  .term { font-weight: 600; }
+  .out-tag { padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: .8rem; white-space: nowrap; }
+  .bar { position: relative; width: 70px; height: 8px; border-radius: 4px; background: #edf2ed; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .bar span { position: absolute; inset: 0 auto 0 0; background: var(--green); border-radius: 4px; transition: width .2s; }
+  .deg { font-variant-numeric: tabular-nums; font-size: .82rem; margin-left: 6px; display: inline-block; width: 2.6em; text-align: right; }
+
+  .result { text-align: center; margin: 4px 0 12px; }
+  .result .big { font-size: clamp(2.4rem, 7vw, 3.6rem); font-weight: 800; color: var(--green-d); line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .result .sub { color: var(--muted); font-size: .9rem; }
+  #outCanvas { width: 100%; height: 200px; display: block; }
+  .steps { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: .86rem; }
+  .steps li { margin: 2px 0; }
+  footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 16px 24px; }
+
+  @media (max-width: 900px) {
+    .inputs { grid-template-columns: 1fr; }
+    .bottom { grid-template-columns: 1fr; }
+    .result-card { order: -1; }
+  }
+  @media (max-width: 520px) {
+    .rules { font-size: .8rem; }
+    .rules td, .rules th { padding: 5px 4px; }
+    .bar { width: 44px; }
+    #scene { height: 190px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌱 Bulanık Mantık ile Akıllı Sulama</h1>
+  <p>Toprak nemi, sıcaklık ve yağmur ihtimaline göre Mamdani bulanık çıkarım sistemiyle sulama süresi hesaplanır.</p>
+</header>
+
+<main>
+  <section class="card scene-card" aria-label="Tarla sahnesi">
+    <canvas id="scene"></canvas>
+  </section>
+
+  <section class="inputs" id="inputs"></section>
+
+  <section class="bottom">
+    <div class="card">
+      <h2>Kural Tabanı (Mamdani)</h2>
+      <table class="rules">
+        <thead><tr><th>#</th><th>Kural</th><th>Ateşlenme</th></tr></thead>
+        <tbody id="ruleBody"></tbody>
+      </table>
+    </div>
+    <div class="card result-card">
+      <h2>Çıktı: Sulama Süresi</h2>
+      <div class="result">
+        <div class="big" id="bigOut">– dk sula</div>
+        <div class="sub" id="subOut"></div>
+      </div>
+      <canvas id="outCanvas"></canvas>
+      <ol class="steps">
+        <li><b>Bulanıklaştırma:</b> her girdinin üyelik derecesi bulunur.</li>
+        <li><b>Kural değerlendirme:</b> VE = min ile ateşlenme derecesi.</li>
+        <li><b>Birleştirme:</b> çıktı kümeleri kırpılır, max ile birleşir.</li>
+        <li><b>Durulaştırma:</b> ağırlık merkezi (centroid) hesaplanır.</li>
+      </ol>
+    </div>
+  </section>
+</main>
+<footer>Harici kütüphane yok · saf HTML / CSS / JavaScript</footer>
+
+<script>
+// ---------- Üyelik fonksiyonu: yamuk [a,b,c,d] (üçgen için b = c) ----------
+function trap(x, [a, b, c, d]) {
+  if (x >= b && x <= c) return 1;
+  if (x <= a || x >= d) return 0;
+  if (x < b) return (x - a) / (b - a);
+  return (d - x) / (d - c);
+}
+
+// ---------- Değişkenler ----------
+const VARS = {
+  nem: {
+    label: 'Toprak Nemi', unit: '%', min: 0, max: 100, step: 1, value: 25,
+    sets: {
+      kuru:  { p: [0, 0, 20, 45],    color: '#d9a066' },
+      nemli: { p: [25, 50, 50, 75],  color: '#6fbf8e' },
+      'ıslak': { p: [55, 80, 100, 100], color: '#5b9bd5' }
+    }
+  },
+  sic: {
+    label: 'Sıcaklık', unit: '°C', min: 0, max: 45, step: 0.5, value: 31,
+    sets: {
+      serin: { p: [0, 0, 10, 20],   color: '#7fb8e0' },
+      'ılık':  { p: [12, 22, 22, 32], color: '#9ccf7a' },
+      'sıcak': { p: [25, 35, 45, 45], color: '#ec8f6a' }
+    }
+  },
+  yag: {
+    label: 'Yağmur İhtimali', unit: '%', min: 0, max: 100, step: 1, value: 15,
+    sets: {
+      'düşük':  { p: [0, 0, 20, 45],    color: '#f0c66b' },
+      orta:   { p: [25, 50, 50, 75],  color: '#a3b8d6' },
+      'yüksek': { p: [55, 80, 100, 100], color: '#6a86b8' }
+    }
+  }
+};
+const OUT = {
+  label: 'Sulama Süresi', unit: 'dk', min: 0, max: 30,
+  sets: {
+    az:   { p: [0, 0, 5, 12],    color: '#9fd3b5' },
+    orta: { p: [8, 15, 15, 22],  color: '#e9c46a' },
+    'çok':  { p: [18, 25, 30, 30], color: '#e07a6b' }
+  }
+};
+
+// ---------- Kurallar (null = o değişken kuralda yer almaz) ----------
+const RULES = [
+  { nem: 'kuru',  sic: 'sıcak', yag: 'düşük',  out: 'çok' },
+  { nem: 'kuru',  sic: 'sıcak', yag: 'orta',   out: 'çok' },
+  { nem: 'kuru',  sic: 'sıcak', yag: 'yüksek', out: 'orta' },
+  { nem: 'kuru',  sic: 'ılık',  yag: 'düşük',  out: 'çok' },
+  { nem: 'kuru',  sic: 'ılık',  yag: 'orta',   out: 'orta' },
+  { nem: 'kuru',  sic: 'ılık',  yag: 'yüksek', out: 'az' },
+  { nem: 'kuru',  sic: 'serin', yag: 'düşük',  out: 'orta' },
+  { nem: 'kuru',  sic: 'serin', yag: 'orta',   out: 'az' },
+  { nem: 'kuru',  sic: 'serin', yag: 'yüksek', out: 'az' },
+  { nem: 'nemli', sic: 'sıcak', yag: 'düşük',  out: 'orta' },
+  { nem: 'nemli', sic: 'sıcak', yag: 'orta',   out: 'orta' },
+  { nem: 'nemli', sic: 'ılık',  yag: 'düşük',  out: 'orta' },
+  { nem: 'nemli', sic: 'ılık',  yag: 'orta',   out: 'az' },
+  { nem: 'nemli', sic: 'serin', yag: null,     out: 'az' },
+  { nem: 'nemli', sic: null,    yag: 'yüksek', out: 'az' },
+  { nem: 'ıslak', sic: null,    yag: null,     out: 'az' }
+];
+
+// ---------- Bulanık çıkarım ----------
+function fuzzify(name, x) {
+  const d = {};
+  for (const [k, s] of Object.entries(VARS[name].sets)) d[k] = trap(x, s.p);
+  return d;
+}
+
+function infer() {
+  const deg = {};
+  for (const n of Object.keys(VARS)) deg[n] = fuzzify(n, VARS[n].value);
+
+  // Kural değerlendirme: VE = min
+  const strengths = RULES.map(r => {
+    let w = 1;
+    for (const n of Object.keys(VARS)) if (r[n]) w = Math.min(w, deg[n][r[n]]);
+    return w;
+  });
+
+  // Her çıktı kümesi için kesme seviyesi: max (aynı sonuca giden kurallar)
+  const clip = {};
+  for (const k of Object.keys(OUT.sets)) clip[k] = 0;
+  RULES.forEach((r, i) => { clip[r.out] = Math.max(clip[r.out], strengths[i]); });
+
+  // Birleştirme (max) + ağırlık merkezi
+  const N = 600, xs = [], ys = [];
+  let num = 0, den = 0;
+  for (let i = 0; i <= N; i++) {
+    const y = OUT.min + (OUT.max - OUT.min) * i / N;
+    let mu = 0;
+    for (const [k, s] of Object.entries(OUT.sets)) mu = Math.max(mu, Math.min(clip[k], trap(y, s.p)));
+    xs.push(y); ys.push(mu);
+    num += y * mu; den += mu;
+  }
+  const centroid = den > 0 ? num / den : 0;
+  return { deg, strengths, clip, xs, ys, centroid };
+}
+
+// ---------- Canvas yardımcıları ----------
+function fitCanvas(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function drawAxes(ctx, w, h, pad, min, max, unit, ticks) {
+  ctx.strokeStyle = '#cfdcd1'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, h - pad.b);
+  ctx.stroke();
+  ctx.fillStyle = '#7d9284'; ctx.font = '11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (let i = 0; i <= ticks; i++) {
+    const v = min + (max - min) * i / ticks;
+    const x = pad.l + (w - pad.l - pad.r) * i / ticks;
+    ctx.fillText((Math.round(v * 10) / 10) + (i === ticks ? unit : ''), x, h - pad.b + 14);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillText('1', pad.l - 5, pad.t + 4);
+  ctx.fillText('0', pad.l - 5, h - pad.b);
+  ctx.setLineDash([3, 4]); ctx.strokeStyle = '#e3ece4';
+  ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(w - pad.r, pad.t); ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function setPath(ctx, p, X, Y, min, max) {
+  const [a, b, c, d] = p;
+  ctx.beginPath();
+  ctx.moveTo(X(a), Y(a === b ? 1 : 0));
+  if (a !== b) ctx.lineTo(X(b), Y(1));
+  ctx.lineTo(X(c), Y(1));
+  ctx.lineTo(X(d), Y(c === d ? 1 : 0));
+}
+
+function drawMF(name, d) {
+  const v = VARS[name];
+  const c = document.getElementById('mf-' + name);
+  const { ctx, w, h } = fitCanvas(c);
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 20, r: 14, t: 12, b: 22 };
+  const X = x => pad.l + (x - v.min) / (v.max - v.min) * (w - pad.l - pad.r);
+  const Y = m => h - pad.b - m * (h - pad.t - pad.b);
+  drawAxes(ctx, w, h, pad, v.min, v.max, v.unit, 5);
+
+  for (const [k, s] of Object.entries(v.sets)) {
+    const [a, b, cc, dd] = s.p;
+    ctx.beginPath();
+    ctx.moveTo(X(a), Y(0));
+    ctx.lineTo(X(a), Y(a === b ? 1 : 0));
+    ctx.lineTo(X(b), Y(1)); ctx.lineTo(X(cc), Y(1));
+    ctx.lineTo(X(dd), Y(cc === dd ? 1 : 0));
+    ctx.lineTo(X(dd), Y(0));
+    ctx.closePath();
+    ctx.fillStyle = hexA(s.color, d[k] > 0 ? 0.28 : 0.12);
+    ctx.fill();
+    setPath(ctx, s.p, X, Y);
+    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.stroke();
+    // etiket
+    ctx.fillStyle = s.color; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(k, X((b + cc) / 2), Y(1) + 13);
+  }
+  // mevcut değer çizgisi
+  const xv = X(v.value);
+  ctx.strokeStyle = '#24382b'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+  ctx.beginPath(); ctx.moveTo(xv, pad.t - 4); ctx.lineTo(xv, h - pad.b); ctx.stroke();
+  ctx.setLineDash([]);
+  for (const [k, s] of Object.entries(v.sets)) {
+    if (d[k] <= 0) continue;
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = s.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(xv, Y(d[k]), 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = hexA(s.color, 0.6); ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(pad.l, Y(d[k])); ctx.lineTo(xv, Y(d[k])); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawOutput(res) {
+  const c = document.getElementById('outCanvas');
+  const { ctx, w, h } = fitCanvas(c);
+  ctx.clearRect(0, 0, w, h);
+  const pad = { l: 20, r: 14, t: 14, b: 22 };
+  const X = x => pad.l + (x - OUT.min) / (OUT.max - OUT.min) * (w - pad.l - pad.r);
+  const Y = m => h - pad.b - m * (h - pad.t - pad.b);
+  drawAxes(ctx, w, h, pad, OUT.min, OUT.max, ' dk', 6);
+
+  // kırpılmış kümeler
+  for (const [k, s] of Object.entries(OUT.sets)) {
+    setPath(ctx, s.p, X, Y);
+    ctx.strokeStyle = hexA(s.color, 0.6); ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.stroke();
+    ctx.setLineDash([]);
+    const lvl = res.clip[k];
+    if (lvl > 0) {
+      ctx.beginPath();
+      ctx.moveTo(X(OUT.min), Y(0));
+      for (let i = 0; i < res.xs.length; i++) ctx.lineTo(X(res.xs[i]), Y(Math.min(lvl, trap(res.xs[i], s.p))));
+      ctx.lineTo(X(OUT.max), Y(0)); ctx.closePath();
+      ctx.fillStyle = hexA(s.color, 0.45); ctx.fill();
+    }
+    const [, b, cc] = s.p;
+    ctx.fillStyle = s.color; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(k + (lvl > 0 ? ' (' + lvl.toFixed(2) + ')' : ''), X((b + cc) / 2), Y(1) - 3);
+  }
+  // birleşik küme sınırı
+  ctx.beginPath();
+  res.xs.forEach((x, i) => i ? ctx.lineTo(X(x), Y(res.ys[i])) : ctx.moveTo(X(x), Y(res.ys[i])));
+  ctx.strokeStyle = '#3f8f60'; ctx.lineWidth = 2.2; ctx.stroke();
+
+  // centroid
+  const xc = X(res.centroid);
+  ctx.strokeStyle = '#d0453c'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+  ctx.beginPath(); ctx.moveTo(xc, pad.t); ctx.lineTo(xc, h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#d0453c'; ctx.font = '700 12px system-ui, sans-serif';
+  ctx.textAlign = xc > w - 90 ? 'right' : 'left';
+  ctx.fillText('centroid ' + res.centroid.toFixed(1), xc + (xc > w - 90 ? -6 : 6), pad.t + 26);
+}
+
+// ---------- Arayüz oluşturma ----------
+const inputsEl = document.getElementById('inputs');
+for (const [name, v] of Object.entries(VARS)) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="input-head">
+      <label for="in-${name}">${v.label}</label>
+      <span class="val" id="val-${name}"></span>
+    </div>
+    <input type="range" id="in-${name}" min="${v.min}" max="${v.max}" step="${v.step}" value="${v.value}">
+    <canvas class="mf" id="mf-${name}"></canvas>
+    <div class="degrees" id="deg-${name}"></div>`;
+  inputsEl.appendChild(card);
+  card.querySelector('input').addEventListener('input', e => { v.value = parseFloat(e.target.value); update(); });
+}
+
+const VAR_LABEL = { nem: 'Nem', sic: 'Sıcaklık', yag: 'Yağmur' };
+const ruleBody = document.getElementById('ruleBody');
+RULES.forEach((r, i) => {
+  const parts = Object.keys(VARS).filter(n => r[n])
+    .map(n => `${VAR_LABEL[n]} <span class="term" style="color:${darken(VARS[n].sets[r[n]].color)}">${r[n]}</span>`);
+  const oc = OUT.sets[r.out].color;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="num">R${i + 1}</td>
+    <td><span class="kw">EĞER</span> ${parts.join(' <span class="kw">VE</span> ')}
+        <span class="kw">İSE</span> <span class="out-tag" style="background:${hexA(oc, .3)};color:${darken(oc)}">${r.out} sula</span></td>
+    <td style="white-space:nowrap"><span class="bar"><span id="bar-${i}"></span></span><span class="deg" id="rd-${i}"></span></td>`;
+  ruleBody.appendChild(tr);
+});
+function darken(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = 0.62;
+  return `rgb(${Math.round((n >> 16) * f)},${Math.round(((n >> 8) & 255) * f)},${Math.round((n & 255) * f)})`;
+}
+
+let last = null;
+function update() {
+  const res = infer();
+  last = res;
+  for (const [name, v] of Object.entries(VARS)) {
+    document.getElementById('val-' + name).textContent = (v.unit === '°C' ? v.value.toFixed(1) : v.value) + ' ' + v.unit;
+    drawMF(name, res.deg[name]);
+    document.getElementById('deg-' + name).innerHTML = Object.entries(v.sets).map(([k, s]) =>
+      `<span class="chip ${res.deg[name][k] > 0 ? 'on' : ''}"><i style="background:${s.color}"></i>${k}: <b>${res.deg[name][k].toFixed(2)}</b></span>`
+    ).join('');
+  }
+  const maxS = Math.max(...res.strengths);
+  res.strengths.forEach((s, i) => {
+    const tr = ruleBody.children[i];
+    tr.className = s <= 0 ? 'off' : (s === maxS ? 'active top' : 'active');
+    document.getElementById('bar-' + i).style.width = (s * 100) + '%';
+    document.getElementById('rd-' + i).textContent = s.toFixed(2);
+  });
+  const active = res.strengths.filter(s => s > 0).length;
+  document.getElementById('bigOut').textContent = res.centroid.toFixed(1).replace('.', ',') + ' dk sula';
+  document.getElementById('subOut').textContent = `${active} kural aktif · ağırlık merkezi yöntemi`;
+  drawOutput(res);
+}
+
+// ---------- Animasyonlu tarla sahnesi ----------
+const scene = document.getElementById('scene');
+const drops = [], spray = [];
+const clouds = [0, 1, 2, 3, 4].map(i => ({ x: Math.random(), y: 0.12 + Math.random() * 0.18, s: 0.8 + Math.random() * 0.5, v: 0.008 + Math.random() * 0.01, i }));
+let lastT = performance.now();
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function mix(c1, c2, t) {
+  return `rgb(${Math.round(lerp(c1[0], c2[0], t))},${Math.round(lerp(c1[1], c2[1], t))},${Math.round(lerp(c1[2], c2[2], t))})`;
+}
+
+function drawCloud(ctx, x, y, s, shade) {
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  ctx.arc(x, y, 18 * s, 0, Math.PI * 2);
+  ctx.arc(x + 20 * s, y - 10 * s, 22 * s, 0, Math.PI * 2);
+  ctx.arc(x + 44 * s, y, 18 * s, 0, Math.PI * 2);
+  ctx.arc(x + 22 * s, y + 6 * s, 18 * s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function frame(t) {
+  const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
+  const { ctx, w, h } = fitCanvas(scene);
+  const moist = VARS.nem.value / 100, temp = VARS.sic.value / 45, rain = VARS.yag.value / 100;
+  const dur = last ? last.centroid / 30 : 0;
+  const groundY = h * 0.62;
+
+  // gökyüzü
+  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+  sky.addColorStop(0, mix([170, 215, 240], [150, 165, 180], rain));
+  sky.addColorStop(1, mix([225, 243, 235], [200, 208, 212], rain));
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, groundY);
+
+  // güneş
+  const sunA = Math.max(0, 1 - rain * 1.1);
+  if (sunA > 0) {
+    const sx = w - 60, sy = 46, r = 20 + temp * 10;
+    const pulse = 1 + Math.sin(t / 600) * 0.06;
+    ctx.fillStyle = `rgba(255, ${Math.round(lerp(225, 150, temp))}, 90, ${0.25 * sunA})`;
+    ctx.beginPath(); ctx.arc(sx, sy, r * 1.7 * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(255, ${Math.round(lerp(220, 160, temp))}, 80, ${sunA})`;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // bulutlar
+  const nClouds = Math.round(rain * 5);
+  const shade = mix([255, 255, 255], [125, 135, 150], Math.max(0, rain - 0.3) / 0.7);
+  for (let i = 0; i < nClouds; i++) {
+    const c = clouds[i];
+    c.x += c.v * dt; if (c.x > 1.15) c.x = -0.15;
+    drawCloud(ctx, c.x * w, c.y * groundY + 10, c.s, shade);
+  }
+
+  // yağmur
+  if (rain > 0.45) {
+    const rate = (rain - 0.45) * 260;
+    for (let k = 0; k < rate * dt; k++) {
+      const c = clouds[Math.floor(Math.random() * nClouds)];
+      if (!c) break;
+      drops.push({ x: c.x * w + Math.random() * 50 * c.s, y: c.y * groundY + 20, v: 260 + Math.random() * 120 });
+    }
+  }
+  ctx.strokeStyle = 'rgba(90, 130, 190, 0.6)'; ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    d.y += d.v * dt; d.x -= 15 * dt;
+    if (d.y > groundY + 4) { drops.splice(i, 1); continue; }
+    ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - 1.5, d.y + 8);
+  }
+  ctx.stroke();
+
+  // toprak (neme göre renk)
+  const soil = ctx.createLinearGradient(0, groundY, 0, h);
+  soil.addColorStop(0, mix([222, 186, 130], [110, 72, 44], moist));
+  soil.addColorStop(1, mix([196, 158, 104], [78, 50, 30], moist));
+  ctx.fillStyle = soil; ctx.fillRect(0, groundY, w, h - groundY);
+  // çatlaklar (kuru toprak)
+  if (moist < 0.3) {
+    ctx.strokeStyle = `rgba(120, 85, 50, ${(0.3 - moist) * 2})`; ctx.lineWidth = 1;
+    for (let i = 0; i < 9; i++) {
+      const cx = (i * 137) % w, cy = groundY + 18 + (i * 53) % (h - groundY - 24);
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + 12, cy + 5); ctx.lineTo(cx + 20, cy + 2); ctx.stroke();
+    }
+  }
+  // ekin sıraları
+  const plantG = mix([170, 175, 90], [70, 160, 90], Math.min(1, moist * 1.4));
+  const rows = 3;
+  for (let r = 0; r < rows; r++) {
+    const ry = groundY + 14 + r * ((h - groundY - 20) / rows);
+    const sc = 0.7 + r * 0.25;
+    for (let x = 16 + (r % 2) * 14; x < w; x += 30 * sc) {
+      if (Math.abs(x - w / 2) < 24) continue;
+      const sway = Math.sin(t / 700 + x * 0.05) * 2;
+      const droop = (1 - Math.min(1, moist * 1.6)) * 5;
+      ctx.strokeStyle = plantG; ctx.lineWidth = 2 * sc;
+      ctx.beginPath(); ctx.moveTo(x, ry);
+      ctx.quadraticCurveTo(x - 6 * sc + sway, ry - 8 * sc + droop, x - 9 * sc + sway, ry - 12 * sc + droop * 1.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, ry);
+      ctx.quadraticCurveTo(x + 6 * sc + sway, ry - 8 * sc + droop, x + 9 * sc + sway, ry - 12 * sc + droop * 1.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x + sway * 0.5, ry - 15 * sc + droop); ctx.stroke();
+    }
+  }
+
+  // fıskiye
+  const px = w / 2, top = groundY - 30;
+  ctx.fillStyle = '#7d8a83'; ctx.fillRect(px - 2.5, top, 5, groundY + 14 - top);
+  ctx.fillStyle = '#4f5d56'; ctx.beginPath(); ctx.arc(px, top, 5, 0, Math.PI * 2); ctx.fill();
+  if (dur > 0.02) {
+    const rate = 40 + dur * 260;
+    const sweep = Math.sin(t / 900) * 0.9;
+    for (let k = 0; k < rate * dt; k++) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const ang = -Math.PI / 2 + side * (0.35 + Math.random() * 0.75) + sweep * 0.25;
+      const sp = (90 + dur * 130) * (0.75 + Math.random() * 0.4);
+      spray.push({ x: px, y: top, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, life: 0 });
+    }
+  }
+  ctx.fillStyle = 'rgba(110, 175, 230, 0.75)';
+  for (let i = spray.length - 1; i >= 0; i--) {
+    const p = spray[i];
+    p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life += dt;
+    if (p.y > groundY + 10 || p.life > 3) { spray.splice(i, 1); continue; }
+    ctx.beginPath(); ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // bilgi etiketi
+  ctx.fillStyle = 'rgba(255,255,255,0.82)';
+  const label = dur > 0.02 ? `Fıskiye: ${(dur * 30).toFixed(1)} dk` : 'Fıskiye kapalı';
+  ctx.font = '600 12px system-ui, sans-serif';
+  const tw = ctx.measureText(label).width + 18;
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, tw, 24, 12) : ctx.rect(10, 10, tw, 24); ctx.fill();
+  ctx.fillStyle = '#3f8f60'; ctx.textAlign = 'left'; ctx.fillText(label, 19, 26);
+
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', update);
+update();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
