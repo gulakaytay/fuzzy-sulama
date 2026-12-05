@@ -10,6 +10,18 @@ Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **ka
 - 16 kurallık tabloda o anda ateşlenen kuralları ve ateşlenme derecelerini vurgular.
 - Çıktı grafiğinde kırpılmış kümeleri, birleşik kümeyi ve centroid çizgisini gösterir.
 - Üstteki animasyonlu tarla sahnesinde toprak rengi neme, bulut/yağmur yağmur ihtimaline, fıskiye ise hesaplanan sulama süresine göre değişir.
+- **Hazır senaryolar:** ☀️ Kavurucu yaz, 🌤️ Ilık bahar, 🌧️ Yağmur geliyor, ❄️ Serin sabah, 💧 Islak toprak butonları üç girdiyi tek dokunuşla, yumuşak geçişle ayarlar.
+- **"Sadece aktifler" filtresi:** Kural tablosunda yalnızca o an ateşlenen kuralları gösterir.
+
+## Mobil kullanım
+
+Sayfa telefonda rahat kullanılacak şekilde tasarlandı:
+
+- **Sabit sonuç çubuğu:** Ekranın altında sulama süresi, renkli bir doluluk çubuğu ve aktif kural sayısı sürekli görünür; slider'ları oynatırken sonucu görmek için kaydırmaya gerek kalmaz. Çubuğa dokununca sonuç bölümüne gidilir; sonuç zaten ekrandayken çubuk gizlenir.
+- **Önce sonuç:** Dar ekranda sonuç kartı kural tablosunun üstüne alınır.
+- **Kısa kural listesi:** "Sadece aktifler" filtresi telefonda varsayılan olarak açıktır.
+- **Parmak dostu kontroller:** Büyük slider tutamakları, yana kaydırılabilen senaryo butonları.
+- **Ana ekrana ekleme:** Tarayıcı menüsünden "Ana ekrana ekle" ile uygulama gibi açılabilir; tarayıcı çubuğu temanın yeşil rengini alır.
 
 ## Bulanık kümeler
 
@@ -32,5 +44,5 @@ Kümeler üçgen ve yamuk üyelik fonksiyonlarıyla tanımlanır.
 
 ## Nasıl açılır?
 
-- Canlı sürüm: GitHub Pages bağlantısı (depo ayarlarında "Pages" bölümü).
+- Canlı sürüm: https://gulakaytay.github.io/fuzzy-sulama/ (telefonda da açılır)
 - Yerelde: `index.html` dosyasını herhangi bir tarayıcıda çift tıklayarak açmanız yeterli; sunucu ya da kurulum gerekmez.
