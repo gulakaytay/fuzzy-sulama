@@ -4,6 +4,7 @@ Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **ka
 
 ## Ne yapar?
 
+- **Açılış ekranı:** İlk ziyarette animasyonlu bir filizle karşılama ekranı açılır; projeyi üç adımda özetler. "Haydi sulayalım" uygulamaya, "Nasıl çalışır?" adımların anlatıldığı bölüme götürür. Ekran bir kez görüldükten sonra tekrar açılmaz; başlıktaki "✨ Tanıtım" butonuyla yeniden açılabilir.
 - **Girdiler (slider):** Toprak nemi (%0–100), Sıcaklık (0–45 °C), Yağmur ihtimali (%0–100)
 - **Çıktı:** Sulama süresi (0–30 dk)
 - Her girdinin üyelik fonksiyonlarını çizer; mevcut değeri dikey çizgiyle, üyelik derecelerini sayıyla gösterir.

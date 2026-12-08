@@ -145,11 +145,106 @@
     .bar { width: 44px; }
     #scene { height: 190px; }
   }
+  /* ---------- Açılış ekranı ---------- */
+  .header-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .intro-btn {
+    flex: 0 0 auto; border: 1px solid #b9dfc6; background: var(--card); color: var(--green-d);
+    border-radius: 999px; padding: 7px 13px; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; min-height: 36px;
+  }
+  .intro-btn:hover { background: var(--green-l); }
+  .intro {
+    position: fixed; inset: 0; z-index: 50; overflow-y: auto;
+    background: radial-gradient(120% 80% at 50% 0%, #e9f7ee 0%, #d6efdf 45%, #bfe3cb 100%);
+    display: flex; align-items: center; justify-content: center; padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+    transition: opacity .45s ease, transform .45s ease;
+  }
+  .intro.closing { opacity: 0; transform: scale(1.03); pointer-events: none; }
+  .intro[hidden] { display: none; }
+  .intro-inner { max-width: 720px; width: 100%; text-align: center; }
+  .sprout { width: 132px; height: 132px; margin: 0 auto 6px; display: block; }
+  .sprout .stem { stroke-dasharray: 60; stroke-dashoffset: 60; animation: grow 1.1s .2s ease-out forwards; }
+  .sprout .leaf { transform-box: fill-box; transform: scale(0); animation: pop .6s ease-out forwards; }
+  .sprout .leaf.l { transform-origin: 100% 100%; animation-delay: .9s; }
+  .sprout .leaf.r { transform-origin: 0% 100%; animation-delay: 1.1s; }
+  .sprout .drop { animation: drip 1.8s ease-in infinite; opacity: 0; }
+  .sprout .drop:nth-of-type(2) { animation-delay: .6s; }
+  .sprout .drop:nth-of-type(3) { animation-delay: 1.2s; }
+  @keyframes grow { to { stroke-dashoffset: 0; } }
+  @keyframes pop { 70% { transform: scale(1.12); } to { transform: scale(1); } }
+  @keyframes drip { 0% { opacity: 0; transform: translateY(-14px); } 20% { opacity: .9; } 80% { opacity: .9; } 100% { opacity: 0; transform: translateY(22px); } }
+  .intro h2 { font-size: clamp(1.7rem, 6vw, 2.7rem); line-height: 1.1; margin: 0 0 10px; color: #2f6f4a; letter-spacing: -0.02em; }
+  .intro .lead { font-size: clamp(1rem, 2.6vw, 1.15rem); color: #4b6656; margin: 0 auto 22px; max-width: 560px; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 24px; text-align: left; }
+  .feature { background: rgba(255,255,255,.72); border: 1px solid rgba(63,143,96,.18); border-radius: 16px; padding: 14px; }
+  .feature .ic { font-size: 1.5rem; }
+  .feature b { display: block; margin: 4px 0 2px; color: var(--ink); }
+  .feature span { font-size: .87rem; color: var(--muted); }
+  .cta-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .cta {
+    border: 0; border-radius: 999px; padding: 14px 30px; font: inherit; font-size: 1.05rem; font-weight: 700; cursor: pointer;
+    background: var(--green-d); color: #fff; box-shadow: 0 8px 22px rgba(63,143,96,.35); min-height: 50px;
+    transition: transform .12s, box-shadow .2s;
+  }
+  .cta:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(63,143,96,.42); }
+  .cta:active { transform: scale(.97); }
+  .cta.ghost { background: rgba(255,255,255,.75); color: var(--green-d); box-shadow: none; border: 1px solid #b9dfc6; }
+  .intro .fine { margin: 18px 0 0; font-size: .8rem; color: #6b8173; }
+  .intro-inner > * { animation: rise .6s ease-out both; }
+  .intro-inner > *:nth-child(2) { animation-delay: .08s; }
+  .intro-inner > *:nth-child(3) { animation-delay: .16s; }
+  .intro-inner > *:nth-child(4) { animation-delay: .24s; }
+  .intro-inner > *:nth-child(5) { animation-delay: .32s; }
+  .intro-inner > *:nth-child(6) { animation-delay: .4s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  body.intro-open { overflow: hidden; }
+  @media (max-width: 620px) {
+    .features { grid-template-columns: 1fr; gap: 8px; }
+    .feature { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 11px 14px; }
+    .feature .ic { grid-row: span 2; }
+    .feature b { margin: 0; }
+    .cta-row .cta { flex: 1 1 100%; }
+    .sprout { width: 104px; height: 104px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .intro, .intro-inner > *, .sprout * { animation: none !important; transition: none !important; }
+    .sprout .stem { stroke-dashoffset: 0; }
+    .sprout .leaf { transform: none; }
+    .sprout .drop { opacity: .8; }
+  }
 </style>
 </head>
 <body>
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle" hidden>
+  <div class="intro-inner">
+    <svg class="sprout" viewBox="0 0 100 100" aria-hidden="true">
+      <ellipse cx="50" cy="88" rx="30" ry="6" fill="#8a6a45" opacity=".35"/>
+      <path class="stem" d="M50 86 C50 72 50 62 50 48" stroke="#3f8f60" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path class="leaf l" d="M50 56 C38 56 28 48 26 36 C38 36 48 42 50 56Z" fill="#6fbf8e"/>
+      <path class="leaf r" d="M50 50 C56 38 68 32 78 34 C76 46 64 52 50 50Z" fill="#8fd1a7"/>
+      <path class="drop" d="M30 14 q4 6 0 9 q-4 -3 0 -9Z" fill="#6aa9de"/>
+      <path class="drop" d="M50 6 q4 6 0 9 q-4 -3 0 -9Z" fill="#6aa9de"/>
+      <path class="drop" d="M70 12 q4 6 0 9 q-4 -3 0 -9Z" fill="#6aa9de"/>
+    </svg>
+    <h2 id="introTitle">Tarlan ne kadar su istiyor?</h2>
+    <p class="lead">Toprak nemi, sıcaklık ve yağmur ihtimalini ver; bulanık mantık “biraz kuru”, “oldukça sıcak” gibi belirsiz bilgileri tartıp sana dakikası dakikasına bir sulama süresi söylesin.</p>
+    <div class="features">
+      <div class="feature"><span class="ic">🎚️</span><b>Bulanıklaştır</b><span>Her değer kuru, nemli, ıslak gibi kümelere kısmen ait olur.</span></div>
+      <div class="feature"><span class="ic">📋</span><b>16 kural</b><span>“Toprak kuru VE hava sıcak İSE çok sula” gibi kurallar ateşlenir.</span></div>
+      <div class="feature"><span class="ic">🎯</span><b>Tek cevap</b><span>Ağırlık merkezi yöntemiyle net bir süre çıkar: “X dk sula”.</span></div>
+    </div>
+    <div class="cta-row">
+      <button class="cta" id="introStart">Haydi sulayalım →</button>
+      <button class="cta ghost" id="introHow">Nasıl çalışır?</button>
+    </div>
+    <p class="fine">Mamdani çıkarımı · saf HTML/CSS/JS · telefonda da çalışır</p>
+  </div>
+</div>
+
 <header>
-  <h1>🌱 Bulanık Mantık ile Akıllı Sulama</h1>
+  <div class="header-row">
+    <h1>🌱 Bulanık Mantık ile Akıllı Sulama</h1>
+    <button class="intro-btn" id="introOpen" aria-label="Tanıtım ekranını aç">✨ Tanıtım</button>
+  </div>
   <p>Toprak nemi, sıcaklık ve yağmur ihtimaline göre Mamdani bulanık çıkarım sistemiyle sulama süresi hesaplanır.</p>
 </header>
 
@@ -186,7 +281,7 @@
         <div class="sub" id="subOut"></div>
       </div>
       <canvas id="outCanvas"></canvas>
-      <ol class="steps">
+      <ol class="steps" id="steps">
         <li><b>Bulanıklaştırma:</b> her girdinin üyelik derecesi bulunur.</li>
         <li><b>Kural değerlendirme:</b> VE = min ile ateşlenme derecesi.</li>
         <li><b>Birleştirme:</b> çıktı kümeleri kırpılır, max ile birleşir.</li>
@@ -677,6 +772,29 @@ function frame(t) {
 
   requestAnimationFrame(frame);
 }
+
+// ---------- Açılış ekranı (ilk ziyarette bir kez) ----------
+const intro = document.getElementById('intro');
+const INTRO_KEY = 'akilli-sulama-tanitim-goruldu';
+function openIntro() {
+  intro.hidden = false; intro.classList.remove('closing');
+  document.body.classList.add('intro-open');
+  document.getElementById('introStart').focus();
+}
+function closeIntro(then) {
+  try { localStorage.setItem(INTRO_KEY, '1'); } catch (e) {}
+  intro.classList.add('closing');
+  document.body.classList.remove('intro-open');
+  setTimeout(() => { intro.hidden = true; update(); if (then) then(); }, 420);
+}
+document.getElementById('introStart').addEventListener('click', () => closeIntro());
+document.getElementById('introHow').addEventListener('click', () =>
+  closeIntro(() => document.getElementById('steps').scrollIntoView({ behavior: 'smooth', block: 'center' })));
+document.getElementById('introOpen').addEventListener('click', openIntro);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !intro.hidden) closeIntro(); });
+let seen = false;
+try { seen = localStorage.getItem(INTRO_KEY) === '1'; } catch (e) {}
+if (!seen) openIntro();
 
 window.addEventListener('resize', update);
 update();
