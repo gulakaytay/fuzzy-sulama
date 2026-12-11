@@ -2,11 +2,12 @@
 
 **▶ Canlı demo: [gulakaytay.github.io/fuzzy-sulama](https://gulakaytay.github.io/fuzzy-sulama/)** — bilgisayarda ve telefonda çalışır.
 
-Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **kaç dakika sulanması gerektiğini** hesaplayan interaktif bir web sayfası. Mamdani tipi bulanık çıkarım sistemi kullanır. Proje tek bir `index.html` dosyasından oluşur; harici kütüphane, kurulum ya da sunucu gerekmez.
+Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **kaç dakika sulanması gerektiğini** hesaplayan interaktif bir web sayfası. Mamdani tipi bulanık çıkarım sistemi kullanır. Proje tek bir `index.html` dosyasından oluşur; harici kütüphane, kurulum ya da backend gerekmez. Gerçek hava durumu tarayıcıdan doğrudan [Open-Meteo](https://open-meteo.com/)'dan çekilir.
 
 ## İçindekiler
 
 - [Özellikler](#özellikler)
+- [Gerçek hava durumu](#gerçek-hava-durumu)
 - [Mobil kullanım](#mobil-kullanım)
 - [Bulanık sistem](#bulanık-sistem)
 - [Bulanık mantık adımları](#bulanık-mantık-adımları)
@@ -20,7 +21,28 @@ Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **ka
 - **Üyelik grafikleri:** Her girdinin kümeleri çizilir; mevcut değer dikey çizgiyle, üyelik dereceleri sayıyla gösterilir.
 - **Kural tablosu:** 16 kuraldan o anda ateşlenenler ve ateşlenme dereceleri vurgulanır. **"Sadece aktifler"** filtresiyle liste kısaltılabilir.
 - **Çıktı grafiği:** Kırpılmış kümeler, birleşik küme ve centroid çizgisi; sonuç büyük puntoyla: **"X dk sula"**.
+- **🌦️ Gerçek hava durumu:** Konumunla ya da şehir adıyla sıcaklık ve yağmur ihtimali otomatik gelir; 7 günlük sulama planı ve su tasarrufu hesaplanır.
 - **Hazır senaryolar:** ☀️ Kavurucu yaz, 🌤️ Ilık bahar, 🌧️ Yağmur geliyor, ❄️ Serin sabah, 💧 Islak toprak. Tek dokunuşla üç girdi birden, yumuşak geçişle ayarlanır.
+
+## Gerçek hava durumu
+
+**📍 Konumumu kullan** ya da şehir adıyla arama (ör. "Konya") yapıldığında:
+
+1. **Sıcaklık** slider'ına bugünün en yüksek sıcaklığı, **yağmur ihtimali** slider'ına bugünün en yüksek yağmur ihtimali gelir. Toprak nemini kullanıcı ayarlar.
+2. **7 günlük sulama planı** çıkar: her gün için bulanık sistem ayrı çalışır; gün, hava ikonu, sıcaklık, yağmur ihtimali ve önerilen sulama süresi gösterilir.
+3. **Su tasarrufu** hesaplanır: haftalık toplam süre, her gün 20 dk sulayan sabit bir programla karşılaştırılır.
+
+Haftalık planda toprak nemi basit bir su dengesiyle tahmin edilir: her gün sıcaklığa göre buharlaşmayla azalır, yağmur (mm) ve önerilen sulamayla artar.
+
+### Neden backend yok?
+
+Hava durumu verisi tarayıcıdan doğrudan [Open-Meteo](https://open-meteo.com/)'ya istek atılarak alınır:
+
+- Open-Meteo **API anahtarı istemez**, yani sayfada gizlenmesi gereken bir şifre yoktur.
+- Open-Meteo tarayıcı isteklerine izin verir (**CORS** açık), bu yüzden araya bir sunucu koymaya gerek kalmaz.
+- Kullanılan uç noktalar: `api.open-meteo.com/v1/forecast` (tahmin) ve `geocoding-api.open-meteo.com/v1/search` (şehir arama).
+
+Konum bilgisi yalnızca hava durumu isteği için Open-Meteo'ya gönderilir; hiçbir yerde saklanmaz. Open-Meteo ticari olmayan kullanımda ücretsizdir (günde 10.000 isteğe kadar).
 
 ## Mobil kullanım
 
@@ -99,6 +121,6 @@ Sayfadaki hazır senaryo butonlarının verdiği sonuçlar:
 
 ```
 fuzzy-sulama/
-├── index.html   # arayüz, bulanık çıkarım motoru ve animasyonlar (HTML + CSS + JS)
+├── index.html   # arayüz, bulanık çıkarım motoru, hava durumu entegrasyonu ve animasyonlar (HTML + CSS + JS)
 └── README.md
 ```

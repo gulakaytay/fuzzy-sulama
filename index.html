@@ -87,6 +87,50 @@
   .steps li { margin: 2px 0; }
   footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 0 16px 24px; }
 
+  /* Gerçek hava durumu */
+  .weather-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .weather-head h2 { margin: 0 0 10px; }
+  .w-src { font-size: .75rem; color: var(--muted); }
+  .w-src a { color: inherit; }
+  .w-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .w-btn, #wSearch button {
+    border: 0; border-radius: 999px; padding: 10px 16px; font: inherit; font-size: .92rem; font-weight: 600;
+    background: var(--green-d); color: #fff; cursor: pointer; min-height: 42px;
+  }
+  .w-btn:disabled, #wSearch button:disabled { opacity: .6; cursor: wait; }
+  #wSearch { display: flex; gap: 6px; flex: 1 1 260px; }
+  #wSearch input {
+    flex: 1; min-width: 0; border: 1px solid #b9dfc6; border-radius: 999px; padding: 10px 14px;
+    font: inherit; font-size: .95rem; background: #fbfdfb; color: var(--ink); min-height: 42px;
+  }
+  #wSearch input:focus { outline: 2px solid var(--green); outline-offset: 1px; }
+  #wSearch button { background: var(--green-l); color: var(--green-d); border: 1px solid #b9dfc6; }
+  .w-status { margin: 10px 0 0; font-size: .88rem; color: var(--muted); }
+  .w-status.err { color: #b4443c; }
+  .w-now { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0 6px; padding: 10px 12px; background: var(--green-l); border-radius: 12px; }
+  .w-now .ic { font-size: 1.9rem; }
+  .w-now b { font-size: 1.05rem; }
+  .w-now span { color: var(--muted); font-size: .88rem; }
+  .plan { display: grid; gap: 4px; margin-top: 10px; }
+  .plan-row {
+    display: grid; grid-template-columns: 4.2em 1.8em 3.6em 3.4em 1fr 4.4em; align-items: center; gap: 8px;
+    font-size: .88rem; padding: 6px 8px; border-radius: 10px; font-variant-numeric: tabular-nums;
+  }
+  .plan-row:nth-child(odd) { background: #f6faf6; }
+  .plan-row.head { background: none; color: var(--muted); font-size: .75rem; font-weight: 600; padding-bottom: 0; }
+  .plan-row .d { font-weight: 600; }
+  .plan-row .rain { color: #5b7fb3; }
+  .plan-row .pbar { height: 10px; background: #e3ece4; border-radius: 5px; overflow: hidden; }
+  .plan-row .pbar span { display: block; height: 100%; border-radius: 5px; }
+  .plan-row .min { text-align: right; font-weight: 700; color: var(--green-d); }
+  .plan-row .min.zero { color: var(--muted); font-weight: 500; }
+  .w-summary { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff7e6; border: 1px solid #f3dfb0; font-size: .92rem; }
+  .w-note { margin: 8px 0 0; font-size: .76rem; color: var(--muted); }
+  @media (max-width: 520px) {
+    .plan-row { grid-template-columns: 3.4em 1.5em 3.2em 3em 1fr 3.9em; gap: 5px; font-size: .8rem; padding: 5px 6px; }
+    .w-btn { flex: 1 1 100%; }
+  }
+
   /* Hazır senaryolar */
   .presets { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .presets::-webkit-scrollbar { display: none; }
@@ -261,6 +305,27 @@
     <button class="preset" data-v="88,22,40">💧 Islak toprak</button>
   </nav>
 
+  <section class="card" id="weatherCard" aria-labelledby="wTitle">
+    <div class="weather-head">
+      <h2 id="wTitle">🌦️ Gerçek hava durumu</h2>
+      <span class="w-src">veri: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
+    </div>
+    <div class="w-controls">
+      <button class="w-btn" id="wLocate" type="button">📍 Konumumu kullan</button>
+      <form id="wSearch" role="search">
+        <input id="wCity" type="search" placeholder="Şehir ara (ör. Konya)" autocomplete="off" aria-label="Şehir adı" enterkeyhint="search">
+        <button type="submit">Ara</button>
+      </form>
+    </div>
+    <p class="w-status" id="wStatus" aria-live="polite">Konumunu ya da şehrini seç; sıcaklık ve yağmur ihtimali otomatik gelsin. Toprak nemini aşağıdan sen ayarla.</p>
+    <div id="wResult" hidden>
+      <div class="w-now" id="wNow"></div>
+      <div class="plan" id="wPlan"></div>
+      <p class="w-summary" id="wSummary"></p>
+      <p class="w-note">Haftalık plan basit bir tahmindir: toprak nemi her gün sıcaklığa göre azalır, yağmur ve sulamayla artar. Konum bilgisi yalnızca hava durumu için Open-Meteo'ya gönderilir, saklanmaz.</p>
+    </div>
+  </section>
+
   <section class="inputs" id="inputs"></section>
 
   <section class="bottom">
@@ -370,9 +435,9 @@ function fuzzify(name, x) {
   return d;
 }
 
-function infer() {
+function infer(vals) {
   const deg = {};
-  for (const n of Object.keys(VARS)) deg[n] = fuzzify(n, VARS[n].value);
+  for (const n of Object.keys(VARS)) deg[n] = fuzzify(n, vals ? vals[n] : VARS[n].value);
 
   // Kural değerlendirme: VE = min
   const strengths = RULES.map(r => {
@@ -594,12 +659,12 @@ function update() {
     el.style.setProperty('--p', ((v.value - v.min) / (v.max - v.min) * 100) + '%');
   }
   drawOutput(res);
+  if (typeof renderPlan === 'function') renderPlan();
 }
 
 // ---------- Hazır senaryolar (yumuşak geçiş) ----------
 let presetAnim = 0;
-document.querySelectorAll('.preset').forEach(btn => btn.addEventListener('click', () => {
-  const target = btn.dataset.v.split(',').map(Number);
+function animateTo(target) {
   const names = Object.keys(VARS);
   const from = names.map(n => VARS[n].value);
   const t0 = performance.now(), id = ++presetAnim;
@@ -613,7 +678,9 @@ document.querySelectorAll('.preset').forEach(btn => btn.addEventListener('click'
     update();
     if (k < 1) requestAnimationFrame(step);
   })(t0);
-}));
+}
+document.querySelectorAll('.preset').forEach(btn =>
+  btn.addEventListener('click', () => animateTo(btn.dataset.v.split(',').map(Number))));
 // Kullanıcı slider'a dokunursa devam eden geçişi durdur
 document.getElementById('inputs').addEventListener('pointerdown', () => presetAnim++);
 
@@ -771,6 +838,132 @@ function frame(t) {
   ctx.fillStyle = '#3f8f60'; ctx.textAlign = 'left'; ctx.fillText(label, 19, 26);
 
   requestAnimationFrame(frame);
+}
+
+// ---------- Gerçek hava durumu (Open-Meteo, anahtarsız, backend gerekmez) ----------
+var weather = null; // { place, current, daily }
+const FIXED_MIN = 20; // karşılaştırma: "her gün 20 dk" sabit program
+const wStatus = document.getElementById('wStatus');
+const wLocate = document.getElementById('wLocate');
+const wSearchBtn = document.querySelector('#wSearch button');
+
+function wIcon(code) {
+  if (code === 0) return '☀️';
+  if (code <= 2) return '🌤️';
+  if (code === 3) return '☁️';
+  if (code <= 48) return '🌫️';
+  if (code <= 57) return '🌦️';
+  if (code <= 67) return '🌧️';
+  if (code <= 77) return '🌨️';
+  if (code <= 82) return '🌧️';
+  if (code <= 86) return '🌨️';
+  return '⛈️';
+}
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function setStatus(msg, isErr) {
+  wStatus.textContent = msg;
+  wStatus.classList.toggle('err', !!isErr);
+}
+function setBusy(b) { wLocate.disabled = b; wSearchBtn.disabled = b; }
+
+async function loadWeather(lat, lon, place) {
+  setBusy(true);
+  setStatus('Hava durumu alınıyor…');
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat.toFixed(3) + '&longitude=' + lon.toFixed(3) +
+      '&current=temperature_2m,weather_code' +
+      '&daily=temperature_2m_max,precipitation_probability_max,precipitation_sum,weather_code' +
+      '&timezone=auto&forecast_days=7';
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    weather = { place, current: d.current, daily: d.daily };
+    // Sulama kararı gündüz sıcaklığına göre verilir: bugünün en yüksek sıcaklığı
+    const temp = clamp(Math.round(d.daily.temperature_2m_max[0] * 2) / 2, VARS.sic.min, VARS.sic.max);
+    const rain = clamp(Math.round(d.daily.precipitation_probability_max[0] ?? 0), 0, 100);
+    document.getElementById('wResult').hidden = false;
+    setStatus('Bugünün en yüksek sıcaklığı ve yağmur ihtimali ' + place + ' için güncellendi.');
+    animateTo([VARS.nem.value, temp, rain]);
+    renderPlan();
+  } catch (e) {
+    setStatus('Hava durumu alınamadı. İnternet bağlantını kontrol edip tekrar dene.', true);
+  } finally {
+    setBusy(false);
+  }
+}
+
+wLocate.addEventListener('click', () => {
+  if (!('geolocation' in navigator)) { setStatus('Tarayıcın konum özelliğini desteklemiyor; şehir aramayı kullan.', true); return; }
+  setBusy(true);
+  setStatus('Konum izni bekleniyor…');
+  navigator.geolocation.getCurrentPosition(
+    pos => loadWeather(pos.coords.latitude, pos.coords.longitude, 'konumun'),
+    () => { setBusy(false); setStatus('Konum alınamadı ya da izin verilmedi; şehir adıyla arayabilirsin.', true); },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 }
+  );
+});
+
+document.getElementById('wSearch').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = document.getElementById('wCity').value.trim();
+  if (q.length < 2) { setStatus('En az 2 harf yaz.', true); return; }
+  setBusy(true);
+  setStatus('"' + q + '" aranıyor…');
+  try {
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=tr&format=json&name=' + encodeURIComponent(q));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const g = d.results && d.results[0];
+    if (!g) { setBusy(false); setStatus('"' + q + '" bulunamadı. Başka bir yazımla dene.', true); return; }
+    const place = g.name + (g.admin1 && g.admin1 !== g.name ? ', ' + g.admin1 : '');
+    await loadWeather(g.latitude, g.longitude, place);
+  } catch (err) {
+    setBusy(false);
+    setStatus('Şehir aranamadı. İnternet bağlantını kontrol edip tekrar dene.', true);
+  }
+});
+
+// Sürenin en çok ait olduğu çıktı kümesinin rengi (az / orta / çok)
+function outColor(min) {
+  let best = 'az', bm = -1;
+  for (const [k, s] of Object.entries(OUT.sets)) { const m = trap(min, s.p); if (m > bm) { bm = m; best = k; } }
+  return OUT.sets[best].color;
+}
+
+// 7 günlük plan: her gün bulanık sistem çalışır, toprak nemi basit bir su dengesiyle güncellenir
+function renderPlan() {
+  if (!weather) return;
+  const D = weather.daily, c = weather.current;
+  document.getElementById('wNow').innerHTML =
+    `<span class="ic">${wIcon(c.weather_code)}</span>
+     <div><b>${esc(weather.place.charAt(0).toUpperCase() + weather.place.slice(1))} · şu an ${c.temperature_2m.toFixed(1)} °C</b><br>
+     <span>Bugün en yüksek ${Math.round(D.temperature_2m_max[0])} °C · yağmur ihtimali %${D.precipitation_probability_max[0] ?? 0} · toprak nemi %${VARS.nem.value} ile hesaplandı</span></div>`;
+
+  let m = VARS.nem.value, total = 0, max = 1;
+  const rows = D.time.map((t, i) => {
+    const tMax = D.temperature_2m_max[i], p = D.precipitation_probability_max[i] ?? 0, mm = D.precipitation_sum[i] ?? 0;
+    const min = infer({ nem: m, sic: clamp(Math.round(tMax * 2) / 2, 0, 45), yag: p }).centroid;
+    const r = { t, i, tMax, p, mm, min, code: D.weather_code[i] };
+    total += min; max = Math.max(max, min);
+    // ertesi günün nemi: buharlaşma (sıcaklığa bağlı) − , yağmur + , sulama +
+    m = clamp(m - (3 + 0.3 * Math.max(tMax, 0)) + mm * 2 + min * 0.9, 0, 100);
+    return r;
+  });
+  const dayName = (t, i) => i === 0 ? 'Bugün' : new Date(t + 'T12:00').toLocaleDateString('tr-TR', { weekday: 'short' });
+  document.getElementById('wPlan').innerHTML =
+    `<div class="plan-row head"><span>Gün</span><span></span><span>Sıc.</span><span>Yağ.</span><span></span><span style="text-align:right">Sulama</span></div>` +
+    rows.map(r => `<div class="plan-row">
+      <span class="d">${dayName(r.t, r.i)}</span><span>${wIcon(r.code)}</span>
+      <span>${Math.round(r.tMax)}°</span><span class="rain">%${r.p}</span>
+      <span class="pbar"><span style="width:${(r.min / OUT.max * 100).toFixed(1)}%;background:${outColor(r.min)}"></span></span>
+      <span class="min ${r.min < 0.5 ? 'zero' : ''}">${r.min.toFixed(1).replace('.', ',')} dk</span></div>`).join('');
+
+  const fixed = FIXED_MIN * rows.length, save = Math.round((1 - total / fixed) * 100);
+  document.getElementById('wSummary').innerHTML = save > 0
+    ? `💧 Bu hafta toplam <b>${total.toFixed(0)} dk</b> sulama. Her gün ${FIXED_MIN} dk sulayan sabit programa (${fixed} dk) göre <b>%${save} daha az su</b>.`
+    : `💧 Bu hafta toplam <b>${total.toFixed(0)} dk</b> sulama. Hava sıcak ve kuru; sabit programdan (${fixed} dk) <b>%${-save} daha fazla</b> su gerekiyor.`;
 }
 
 // ---------- Açılış ekranı (ilk ziyarette bir kez) ----------
