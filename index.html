@@ -142,6 +142,15 @@
   .preset:hover { background: var(--green-l); }
   .preset:active { transform: scale(.96); }
 
+  /* Bitki türü */
+  .plant-card h2 { margin: 0 0 10px; }
+  .plants { margin: 0 -2px; }
+  .plant[aria-pressed="true"] { background: var(--green-d); border-color: var(--green-d); color: #fff; font-weight: 600; }
+  .plant[aria-pressed="true"]:hover { background: var(--green-d); }
+  .plant-info { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0 0; font-size: .85rem; color: var(--muted); }
+  .plant-info b { color: var(--ink); }
+  .plant-info .p-desc { flex: 1 1 100%; color: var(--ink); }
+
   /* Kural başlığı + filtre */
   .rules-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
   .rules-head h2 { margin: 0; }
@@ -297,6 +306,12 @@
     <canvas id="scene"></canvas>
   </section>
 
+  <section class="card plant-card" aria-labelledby="pTitle">
+    <h2 id="pTitle">🌾 Bitki türü</h2>
+    <div class="presets plants" id="plants" role="group" aria-label="Bitki türü seç"></div>
+    <div class="plant-info" id="plantInfo" aria-live="polite"></div>
+  </section>
+
   <nav class="presets" aria-label="Hazır senaryolar">
     <button class="preset" data-v="12,38,5">☀️ Kavurucu yaz</button>
     <button class="preset" data-v="55,24,20">🌤️ Ilık bahar</button>
@@ -407,6 +422,40 @@ const OUT = {
     'çok':  { p: [18, 25, 30, 30], color: '#e07a6b' }
   }
 };
+
+// ---------- Bitki profilleri ----------
+// Her bitki "kuru / nemli / ıslak" toprağı farklı algılar (nem kümeleri kayar)
+// ve en fazla ne kadar su istediği farklıdır (çıktı evreni 0–max dk ölçeklenir).
+// Kurallar aynı kalır; değişen, kümelerin anlamıdır.
+const PLANTS = [
+  { id: 'genel',  name: 'Genel',  icon: '🌱', max: 30, ideal: '%40–60', crop: 'leaf',
+    desc: 'Varsayılan ayarlar; orta su isteyen bahçe bitkileri için.',
+    nem: { kuru: [0, 0, 20, 45], nemli: [25, 50, 50, 75], 'ıslak': [55, 80, 100, 100] } },
+  { id: 'domates', name: 'Domates', icon: '🍅', max: 40, ideal: '%60–80', crop: 'tomato',
+    desc: 'Susuzluğa hassas; meyve verirken toprağın hep nemli kalmasını ister.',
+    nem: { kuru: [0, 0, 35, 55], nemli: [40, 62, 62, 82], 'ıslak': [70, 90, 100, 100] } },
+  { id: 'cim',    name: 'Çim',    icon: '🌿', max: 30, ideal: '%45–65', crop: 'grass',
+    desc: 'Sık ve kısa sulama sever; kuruyunca hemen sararır.',
+    nem: { kuru: [0, 0, 25, 50], nemli: [30, 55, 55, 78], 'ıslak': [60, 82, 100, 100] } },
+  { id: 'bugday', name: 'Buğday', icon: '🌾', max: 25, ideal: '%35–55', crop: 'wheat',
+    desc: 'Orta düzeyde su ister; kısa kuraklıklara dayanır.',
+    nem: { kuru: [0, 0, 15, 38], nemli: [20, 42, 42, 65], 'ıslak': [50, 72, 100, 100] } },
+  { id: 'zeytin', name: 'Zeytin', icon: '🫒', max: 20, ideal: '%25–45', crop: 'olive',
+    desc: 'Kuraklığa dayanıklı; fazla su köklerine zarar verir.',
+    nem: { kuru: [0, 0, 10, 28], nemli: [15, 35, 35, 55], 'ıslak': [40, 62, 100, 100] } },
+  { id: 'kaktus', name: 'Kaktüs', icon: '🌵', max: 10, ideal: '%10–30', crop: 'cactus',
+    desc: 'Çok az su ister; toprak tamamen kurumadan sulanmamalı.',
+    nem: { kuru: [0, 0, 5, 18], nemli: [8, 22, 22, 38], 'ıslak': [25, 45, 100, 100] } }
+];
+const OUT_BASE = Object.fromEntries(Object.entries(OUT.sets).map(([k, s]) => [k, s.p.slice()]));
+let plant = PLANTS[0];
+function applyPlant(p) {
+  plant = p;
+  for (const [k, pts] of Object.entries(p.nem)) VARS.nem.sets[k].p = pts.slice();
+  OUT.max = p.max;
+  const f = p.max / 30;
+  for (const [k, pts] of Object.entries(OUT_BASE)) OUT.sets[k].p = pts.map(v => Math.round(v * f * 10) / 10);
+}
 
 // ---------- Kurallar (null = o değişken kuralda yer almaz) ----------
 const RULES = [
@@ -559,7 +608,7 @@ function drawOutput(res) {
   const pad = { l: 20, r: 14, t: 14, b: 22 };
   const X = x => pad.l + (x - OUT.min) / (OUT.max - OUT.min) * (w - pad.l - pad.r);
   const Y = m => h - pad.b - m * (h - pad.t - pad.b);
-  drawAxes(ctx, w, h, pad, OUT.min, OUT.max, ' dk', 6);
+  drawAxes(ctx, w, h, pad, OUT.min, OUT.max, ' dk', OUT.max % 6 === 0 ? 6 : 5);
 
   // kırpılmış kümeler
   for (const [k, s] of Object.entries(OUT.sets)) {
@@ -662,6 +711,46 @@ function update() {
   if (typeof renderPlan === 'function') renderPlan();
 }
 
+// ---------- Sahnede bitkiye özel süs (meyve, başak, ...) ----------
+function drawCropTop(ctx, crop, x, y, sc, moist) {
+  if (crop === 'tomato') {
+    ctx.fillStyle = mix([220, 170, 80], [214, 64, 52], Math.min(1, moist * 1.6));
+    ctx.beginPath(); ctx.arc(x + 4 * sc, y + 7 * sc, 3.2 * sc, 0, Math.PI * 2); ctx.fill();
+  } else if (crop === 'wheat') {
+    ctx.fillStyle = '#d8b35a';
+    ctx.beginPath(); ctx.ellipse(x, y - 3 * sc, 2.2 * sc, 5 * sc, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (crop === 'olive') {
+    ctx.fillStyle = '#5f6f3a';
+    ctx.beginPath(); ctx.ellipse(x - 3 * sc, y + 4 * sc, 2 * sc, 2.8 * sc, 0.4, 0, Math.PI * 2); ctx.fill();
+  } else if (crop === 'cactus') {
+    ctx.fillStyle = mix([150, 160, 90], [80, 150, 95], Math.min(1, 0.5 + moist));
+    ctx.beginPath(); ctx.ellipse(x, y + 5 * sc, 4.5 * sc, 10 * sc, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e88aa8';
+    ctx.beginPath(); ctx.arc(x, y - 5 * sc, 2 * sc, 0, Math.PI * 2); ctx.fill();
+  } else if (crop === 'grass') {
+    ctx.lineWidth = 1.4 * sc;
+    ctx.beginPath(); ctx.moveTo(x - 4 * sc, y + 12 * sc); ctx.lineTo(x - 6 * sc, y + 2 * sc);
+    ctx.moveTo(x + 4 * sc, y + 12 * sc); ctx.lineTo(x + 6 * sc, y + 2 * sc); ctx.stroke();
+  }
+}
+
+// ---------- Bitki seçimi ----------
+const PLANT_KEY = 'akilli-sulama-bitki';
+const plantsEl = document.getElementById('plants');
+plantsEl.innerHTML = PLANTS.map(p =>
+  `<button class="preset plant" type="button" data-id="${p.id}" aria-pressed="false">${p.icon} ${p.name}</button>`).join('');
+function setPlant(id, save) {
+  const p = PLANTS.find(q => q.id === id) || PLANTS[0];
+  applyPlant(p);
+  plantsEl.querySelectorAll('.plant').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === p.id)));
+  document.getElementById('plantInfo').innerHTML =
+    `<span class="p-desc">${p.icon} <b>${p.name}:</b> ${p.desc}</span>
+     <span>İdeal toprak nemi <b>${p.ideal}</b></span><span>En fazla <b>${p.max} dk</b> sulama</span>`;
+  if (save) { try { localStorage.setItem(PLANT_KEY, p.id); } catch (e) {} }
+  update();
+}
+plantsEl.addEventListener('click', e => { const b = e.target.closest('.plant'); if (b) setPlant(b.dataset.id, true); });
+
 // ---------- Hazır senaryolar (yumuşak geçiş) ----------
 let presetAnim = 0;
 function animateTo(target) {
@@ -679,7 +768,7 @@ function animateTo(target) {
     if (k < 1) requestAnimationFrame(step);
   })(t0);
 }
-document.querySelectorAll('.preset').forEach(btn =>
+document.querySelectorAll('.preset[data-v]').forEach(btn =>
   btn.addEventListener('click', () => animateTo(btn.dataset.v.split(',').map(Number))));
 // Kullanıcı slider'a dokunursa devam eden geçişi durdur
 document.getElementById('inputs').addEventListener('pointerdown', () => presetAnim++);
@@ -727,7 +816,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
   const { ctx, w, h } = fitCanvas(scene);
   const moist = VARS.nem.value / 100, temp = VARS.sic.value / 45, rain = VARS.yag.value / 100;
-  const dur = last ? last.centroid / 30 : 0;
+  const dur = last ? last.centroid / OUT.max : 0;
   const groundY = h * 0.62;
 
   // gökyüzü
@@ -804,6 +893,7 @@ function frame(t) {
       ctx.beginPath(); ctx.moveTo(x, ry);
       ctx.quadraticCurveTo(x + 6 * sc + sway, ry - 8 * sc + droop, x + 9 * sc + sway, ry - 12 * sc + droop * 1.5); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x + sway * 0.5, ry - 15 * sc + droop); ctx.stroke();
+      drawCropTop(ctx, plant.crop, x + sway * 0.5, ry - 15 * sc + droop, sc, moist);
     }
   }
 
@@ -831,7 +921,7 @@ function frame(t) {
 
   // bilgi etiketi
   ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  const label = dur > 0.02 ? `Fıskiye: ${(dur * 30).toFixed(1)} dk` : 'Fıskiye kapalı';
+  const label = dur > 0.02 ? `Fıskiye: ${(dur * OUT.max).toFixed(1)} dk` : 'Fıskiye kapalı';
   ctx.font = '600 12px system-ui, sans-serif';
   const tw = ctx.measureText(label).width + 18;
   ctx.beginPath(); ctx.roundRect ? ctx.roundRect(10, 10, tw, 24, 12) : ctx.rect(10, 10, tw, 24); ctx.fill();
@@ -842,7 +932,8 @@ function frame(t) {
 
 // ---------- Gerçek hava durumu (Open-Meteo, anahtarsız, backend gerekmez) ----------
 var weather = null; // { place, current, daily }
-const FIXED_MIN = 20; // karşılaştırma: "her gün 20 dk" sabit program
+// karşılaştırma: bitkinin en fazla süresinin 2/3'ü kadar her gün sulayan sabit program
+const fixedMin = () => Math.round(OUT.max * 2 / 3);
 const wStatus = document.getElementById('wStatus');
 const wLocate = document.getElementById('wLocate');
 const wSearchBtn = document.querySelector('#wSearch button');
@@ -960,7 +1051,7 @@ function renderPlan() {
       <span class="pbar"><span style="width:${(r.min / OUT.max * 100).toFixed(1)}%;background:${outColor(r.min)}"></span></span>
       <span class="min ${r.min < 0.5 ? 'zero' : ''}">${r.min.toFixed(1).replace('.', ',')} dk</span></div>`).join('');
 
-  const fixed = FIXED_MIN * rows.length, save = Math.round((1 - total / fixed) * 100);
+  const FIXED_MIN = fixedMin(), fixed = FIXED_MIN * rows.length, save = Math.round((1 - total / fixed) * 100);
   document.getElementById('wSummary').innerHTML = save > 0
     ? `💧 Bu hafta toplam <b>${total.toFixed(0)} dk</b> sulama. Her gün ${FIXED_MIN} dk sulayan sabit programa (${fixed} dk) göre <b>%${save} daha az su</b>.`
     : `💧 Bu hafta toplam <b>${total.toFixed(0)} dk</b> sulama. Hava sıcak ve kuru; sabit programdan (${fixed} dk) <b>%${-save} daha fazla</b> su gerekiyor.`;
@@ -990,7 +1081,9 @@ try { seen = localStorage.getItem(INTRO_KEY) === '1'; } catch (e) {}
 if (!seen) openIntro();
 
 window.addEventListener('resize', update);
-update();
+let savedPlant = 'genel';
+try { savedPlant = localStorage.getItem(PLANT_KEY) || 'genel'; } catch (e) {}
+setPlant(savedPlant);
 requestAnimationFrame(frame);
 </script>
 </body>

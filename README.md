@@ -7,6 +7,7 @@ Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **ka
 ## İçindekiler
 
 - [Özellikler](#özellikler)
+- [Bitki türü](#bitki-türü)
 - [Gerçek hava durumu](#gerçek-hava-durumu)
 - [Mobil kullanım](#mobil-kullanım)
 - [Bulanık sistem](#bulanık-sistem)
@@ -21,8 +22,35 @@ Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **ka
 - **Üyelik grafikleri:** Her girdinin kümeleri çizilir; mevcut değer dikey çizgiyle, üyelik dereceleri sayıyla gösterilir.
 - **Kural tablosu:** 16 kuraldan o anda ateşlenenler ve ateşlenme dereceleri vurgulanır. **"Sadece aktifler"** filtresiyle liste kısaltılabilir.
 - **Çıktı grafiği:** Kırpılmış kümeler, birleşik küme ve centroid çizgisi; sonuç büyük puntoyla: **"X dk sula"**.
+- **🌾 Bitki türü:** Genel, Domates, Çim, Buğday, Zeytin ve Kaktüs arasından seçim yapılır; her bitki toprağın ne zaman "kuru" sayılacağını ve en fazla ne kadar sulanacağını değiştirir. Seçim tarayıcıda hatırlanır.
 - **🌦️ Gerçek hava durumu:** Konumunla ya da şehir adıyla sıcaklık ve yağmur ihtimali otomatik gelir; 7 günlük sulama planı ve su tasarrufu hesaplanır.
 - **Hazır senaryolar:** ☀️ Kavurucu yaz, 🌤️ Ilık bahar, 🌧️ Yağmur geliyor, ❄️ Serin sabah, 💧 Islak toprak. Tek dokunuşla üç girdi birden, yumuşak geçişle ayarlanır.
+
+## Bitki türü
+
+Her bitkinin su ihtiyacı farklıdır. Kurallar aynı kalır; bitki seçilince iki şey değişir:
+
+1. **Toprak nemi kümeleri kayar.** Domates için %40 nem "kuru" sayılırken kaktüs için aynı nem "ıslak"tır.
+2. **Çıktı evreni ölçeklenir.** Az/orta/çok kümeleri bitkinin en fazla sulama süresine göre genişler ya da daralır.
+
+| Bitki | İdeal nem | kuru | nemli | ıslak | En fazla |
+|---|---|---|---|---|---|
+| 🌱 Genel | %40–60 | `[0, 0, 20, 45]` | `[25, 50, 50, 75]` | `[55, 80, 100, 100]` | 30 dk |
+| 🍅 Domates | %60–80 | `[0, 0, 35, 55]` | `[40, 62, 62, 82]` | `[70, 90, 100, 100]` | 40 dk |
+| 🌿 Çim | %45–65 | `[0, 0, 25, 50]` | `[30, 55, 55, 78]` | `[60, 82, 100, 100]` | 30 dk |
+| 🌾 Buğday | %35–55 | `[0, 0, 15, 38]` | `[20, 42, 42, 65]` | `[50, 72, 100, 100]` | 25 dk |
+| 🫒 Zeytin | %25–45 | `[0, 0, 10, 28]` | `[15, 35, 35, 55]` | `[40, 62, 100, 100]` | 20 dk |
+| 🌵 Kaktüs | %10–30 | `[0, 0, 5, 18]` | `[8, 22, 22, 38]` | `[25, 45, 100, 100]` | 10 dk |
+
+Aynı koşullarda (toprak nemi %30, 32 °C, yağmur ihtimali %10) bitkilere göre sonuç:
+
+| 🍅 Domates | 🌿 Çim | 🌱 Genel | 🌾 Buğday | 🫒 Zeytin | 🌵 Kaktüs |
+|---|---|---|---|---|---|
+| **33,5 dk** | **25,1 dk** | **22,2 dk** | **15,9 dk** | **10,0 dk** | **3,9 dk** |
+
+Sahnedeki bitkiler de seçime göre değişir: domateste kızaran meyveler, buğdayda başaklar, zeytinde taneler, kaktüste çiçekli gövdeler görünür.
+
+> Değerler eğitim amaçlı yaklaşık değerlerdir; gerçek sulama için bölgenin iklimi ve toprak yapısı da dikkate alınmalıdır.
 
 ## Gerçek hava durumu
 
@@ -30,7 +58,7 @@ Toprak nemi, hava sıcaklığı ve yağmur ihtimaline bakarak bir tarlanın **ka
 
 1. **Sıcaklık** slider'ına bugünün en yüksek sıcaklığı, **yağmur ihtimali** slider'ına bugünün en yüksek yağmur ihtimali gelir. Toprak nemini kullanıcı ayarlar.
 2. **7 günlük sulama planı** çıkar: her gün için bulanık sistem ayrı çalışır; gün, hava ikonu, sıcaklık, yağmur ihtimali ve önerilen sulama süresi gösterilir.
-3. **Su tasarrufu** hesaplanır: haftalık toplam süre, her gün 20 dk sulayan sabit bir programla karşılaştırılır.
+3. **Su tasarrufu** hesaplanır: haftalık toplam süre, her gün sabit süre sulayan bir programla karşılaştırılır. Sabit süre, bitkinin en fazla sulama süresinin üçte ikisidir (Genel için 20 dk, Domates için 27 dk).
 
 Haftalık planda toprak nemi basit bir su dengesiyle tahmin edilir: her gün sıcaklığa göre buharlaşmayla azalır, yağmur (mm) ve önerilen sulamayla artar.
 
@@ -56,7 +84,7 @@ Konum bilgisi yalnızca hava durumu isteği için Open-Meteo'ya gönderilir; hi�
 
 ### Üyelik fonksiyonları
 
-Kümeler yamuk `[a, b, c, d]` biçiminde tanımlıdır; üçgenlerde `b = c`.
+Kümeler yamuk `[a, b, c, d]` biçiminde tanımlıdır; üçgenlerde `b = c`. Tablo **Genel** bitki profilini gösterir; diğer bitkiler için [Bitki türü](#bitki-türü) bölümüne bakın.
 
 | Değişken | Aralık | Küme 1 | Küme 2 | Küme 3 |
 |---|---|---|---|---|
@@ -97,7 +125,7 @@ Toprak **ıslak** iken (1 kural): sıcaklık ve yağmurdan bağımsız olarak **
 
 ## Örnek senaryolar
 
-Sayfadaki hazır senaryo butonlarının verdiği sonuçlar:
+Sayfadaki hazır senaryo butonlarının **Genel** bitki profiliyle verdiği sonuçlar:
 
 | Senaryo | Nem | Sıcaklık | Yağmur | Aktif kural | Sonuç |
 |---|---|---|---|---|---|
